@@ -78,6 +78,7 @@ pipeline {
 
         always {
             echo 'Pipeline execution finished. Cleaning up...'
+            cleanWs()
         }
     }
 }
