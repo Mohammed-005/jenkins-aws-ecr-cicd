@@ -9,6 +9,14 @@ pipeline {
         ENVIRONMENT = 'development'
     }
 
+    parameters {
+        choice(
+            name: 'DEPLOY_ENV',
+            choices: ['development', 'testing', 'production'],
+            description: 'Select deployment environment'
+        )
+    }
+
     stages {
         stage('Welcome') {
             steps {
@@ -25,6 +33,12 @@ pipeline {
             }
         }
 
+        stage('Selected Environment') {
+            steps {
+                echo "Selected environment: ${params.DEPLOY_ENV}"
+            }
+        }
+        
         stage('Application Information') {
             steps {
                 echo "Application Name: ${APP_NAME}"
