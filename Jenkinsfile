@@ -10,6 +10,16 @@ pipeline {
             }
         }
 
+        stage('Environment Information') {
+            steps {
+                echo "Job Name: ${env.JOB_NAME}"
+                echo "Build Number: ${env.BUILD_NUMBER}"
+                echo "Workspace: ${env.WORKSPACE}"
+                echo "Node Name: ${env.NODE_NAME}"
+                echo "Git Branch: ${env.GIT_BRANCH}"
+            }
+        }
+
         stage('Agent Information') {
             steps {
                 echo 'Checking Linux Agent...'
@@ -32,7 +42,6 @@ pipeline {
             steps {
                 echo 'Running application tests...'
                 sh 'test -f output/app.txt'
-                sh 'true'
                 sh 'echo "All tests passed!"'
             }
         }
