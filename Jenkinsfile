@@ -3,20 +3,16 @@ pipeline {
         label 'linux'
     }
 
+    environment {
+        APP_NAME = 'jenkins-demo'
+        APP_VERSION = '1.0'
+        ENVIRONMENT = 'development'
+    }
+
     stages {
         stage('Welcome') {
             steps {
                 echo 'Welcome to the Jenkins Pipeline!'
-            }
-        }
-
-        stage('Environment Information') {
-            steps {
-                echo "Job Name: ${env.JOB_NAME}"
-                echo "Build Number: ${env.BUILD_NUMBER}"
-                echo "Workspace: ${env.WORKSPACE}"
-                echo "Node Name: ${env.NODE_NAME}"
-                echo "Git Branch: ${env.GIT_BRANCH}"
             }
         }
 
@@ -26,6 +22,14 @@ pipeline {
                 sh 'whoami'
                 sh 'hostname'
                 sh 'java -version'
+            }
+        }
+
+        stage('Application Information') {
+            steps {
+                echo "Application Name: ${APP_NAME}"
+                echo "Application Version: ${APP_VERSION}"
+                echo "Environment: ${ENVIRONMENT}"
             }
         }
 
