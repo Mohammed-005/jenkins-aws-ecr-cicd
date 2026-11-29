@@ -65,6 +65,21 @@ pipeline {
                 sh 'echo "All tests passed!"'
             }
         }
+
+        stage('Credential Binding') {
+            steps {
+                echo 'Using credentials from Jenkins...'
+
+                withCredentials([
+                    string(
+                        credentialsId: 'lab-secret',
+                        variable: 'LAB_SECRET'
+                    )
+                ]) {
+                    sh 'test -n "$LAB_SECRET" && echo "Credential is available" || echo "Credential is missing"'
+                }
+            }
+        }
     }
 
     post {
