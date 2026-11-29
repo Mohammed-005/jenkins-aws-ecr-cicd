@@ -38,7 +38,7 @@ pipeline {
                 echo "Selected environment: ${params.DEPLOY_ENV}"
             }
         }
-        
+
         stage('Application Information') {
             steps {
                 echo "Application Name: ${APP_NAME}"
@@ -53,6 +53,8 @@ pipeline {
                 sh 'mkdir -p output'
                 sh 'echo "My application version 1.0" > output/app.txt'
                 sh 'cat output/app.txt'
+
+                archiveArtifacts artifacts: 'output/**'
             }
         }
 
