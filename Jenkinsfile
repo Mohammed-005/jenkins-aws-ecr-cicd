@@ -95,6 +95,30 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
             }
         }
 
+        
+        stage('Assume AWS IAM Role') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'jenkins-aws-oidc-token',
+                        variable: 'AWS_WEB_IDENTITY_TOKEN_FILE'
+                    )
+                ]) {
+                    withEnv([
+                        'AWS_ROLE_ARN=arn:aws:iam::337405469571:role/jenkins-ecr-push-role',
+                        'AWS_ROLE_SESSION_NAME=jenkins-ecr-build',
+                        'AWS_DEFAULT_REGION=ap-southeast-2'
+                    ]) {
+                        sh '''
+                            set +x
+                            aws sts get-caller-identity
+                        '''
+                    }
+                }
+            }
+        }
+        
+
         stage('Credential Binding') {
             steps {
                 echo 'Using credentials from Jenkins...'
