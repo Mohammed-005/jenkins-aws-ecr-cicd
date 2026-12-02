@@ -1,3 +1,4 @@
+
 pipeline {
     agent {
         label 'linux'
@@ -49,7 +50,7 @@ pipeline {
 
         stage('Build') {
             steps {
-                echo 'Building applications...'
+                echo 'Building application...'
                 sh 'mkdir -p output'
                 sh 'echo "My application version 1.0" > output/app.txt'
                 sh 'cat output/app.txt'
@@ -66,7 +67,6 @@ pipeline {
             }
         }
 
-        
         stage('Inspect OIDC Token Claims') {
             steps {
                 withCredentials([
@@ -76,30 +76,24 @@ pipeline {
                     )
                 ]) {
                     sh '''
-        set +x
-        python3 - "$OIDC_TOKEN_FILE" <<'PY'
-        import sys
-        import json
-        import base64
-        
-        with open(sys.argv[1]) as f:
-            token = f.read().strip()
-        
-        payload = token.split('.')[1]
-        payload += '=' * (-len(payload) % 4)
-        
-        claims = json.loads(
-            base64.urlsafe_b64decode(payload)
-        )
-        
-        for key in ('iss', 'aud', 'sub', 'iat', 'exp'):
-            print(f"{key}: {claims.get(key)}")
-        PY
+                        set +x
+                        python3 -c '
+import sys, json, base64
+with open(sys.argv[1]) as f:
+    token = f.read().strip()
+parts = token.split(".")
+if len(parts) != 3:
+    raise SystemExit("Invalid JWT structure")
+payload = parts[1]
+payload += "=" * (-len(payload) % 4)
+claims = json.loads(base64.urlsafe_b64decode(payload))
+for key in ("iss", "aud", "sub", "iat", "exp"):
+    print("{}: {}".format(key, claims.get(key)))
+' "$OIDC_TOKEN_FILE"
                     '''
                 }
             }
         }
-        
 
         stage('Credential Binding') {
             steps {
@@ -111,7 +105,14 @@ pipeline {
                         variable: 'LAB_SECRET'
                     )
                 ]) {
-                    sh 'test -n "$LAB_SECRET" && echo "Credential is available" || echo "Credential is missing"'
+                    sh '''
+                        if [ -n "$LAB_SECRET" ]; then
+                            echo "Credential is available"
+                        else
+                            echo "Credential is missing"
+                            exit 1
+                        fi
+                    '''
                 }
             }
         }
