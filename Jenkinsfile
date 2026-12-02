@@ -76,26 +76,26 @@ pipeline {
                     )
                 ]) {
                     sh '''
-                        set +x
-                        python3 - "$OIDC_TOKEN_FILE" <<'PY'
-                        import sys
-                        import json
-                        import base64
-                        
-                        with open(sys.argv[1]) as f:
-                            token = f.read().strip()
-                        
-                        payload = token.split('.')[1]
-                        payload += '=' * (-len(payload) % 4)
-                        
-                        claims = json.loads(
-                            base64.urlsafe_b64decode(payload)
-                        )
-                        
-                        for key in ('iss', 'aud', 'sub', 'iat', 'exp'):
-                            print(f"{key}: {claims.get(key)}")
-                        PY
-                                    '''
+        set +x
+        python3 - "$OIDC_TOKEN_FILE" <<'PY'
+        import sys
+        import json
+        import base64
+        
+        with open(sys.argv[1]) as f:
+            token = f.read().strip()
+        
+        payload = token.split('.')[1]
+        payload += '=' * (-len(payload) % 4)
+        
+        claims = json.loads(
+            base64.urlsafe_b64decode(payload)
+        )
+        
+        for key in ('iss', 'aud', 'sub', 'iat', 'exp'):
+            print(f"{key}: {claims.get(key)}")
+        PY
+                    '''
                 }
             }
         }
