@@ -48,22 +48,20 @@ pipeline {
             }
         }
 
-        stage('Build') {
+        stage('Install Dependencies') {
             steps {
-                echo 'Building application...'
-                sh 'mkdir -p output'
-                sh 'echo "My application version 1.0" > output/app.txt'
-                sh 'cat output/app.txt'
-
-                archiveArtifacts artifacts: 'output/**'
+                sh '''
+                    /home/jenkins/.venvs/flask-ci/bin/pip install \
+                        -r requirements-dev.txt
+                '''
             }
         }
 
-        stage('Test') {
+        stage('Run Tests') {
             steps {
-                echo 'Running application tests...'
-                sh 'test -f output/app.txt'
-                sh 'echo "All tests passed!"'
+                sh '''
+                    /home/jenkins/.venvs/flask-ci/bin/python -m pytest -v
+                '''
             }
         }
 
