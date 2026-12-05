@@ -75,16 +75,23 @@ pipeline {
                 ]) {
                     sh '''
                         set +x
+
                         python3 -c '
 import sys, json, base64
+
 with open(sys.argv[1]) as f:
     token = f.read().strip()
+
 parts = token.split(".")
+
 if len(parts) != 3:
     raise SystemExit("Invalid JWT structure")
+
 payload = parts[1]
 payload += "=" * (-len(payload) % 4)
+
 claims = json.loads(base64.urlsafe_b64decode(payload))
+
 for key in ("iss", "aud", "sub", "iat", "exp"):
     print("{}: {}".format(key, claims.get(key)))
 ' "$OIDC_TOKEN_FILE"
@@ -93,7 +100,6 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
             }
         }
 
-        
         stage('Assume AWS IAM Role') {
             steps {
                 withCredentials([
@@ -131,6 +137,7 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
                     ]) {
                         sh '''
                             set +x
+
                             aws ecr get-authorization-token \
                                 --region ap-southeast-2 \
                                 --query 'authorizationData[0].proxyEndpoint' \
@@ -141,24 +148,82 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
             }
         }
 
-        stage('Credential Binding') {
+        stage('Build and Push Image') {
             steps {
-                echo 'Using credentials from Jenkins...'
-
                 withCredentials([
-                    string(
-                        credentialsId: 'lab-secret',
-                        variable: 'LAB_SECRET'
+                    file(
+                        credentialsId: 'jenkins-aws-oidc-token',
+                        variable: 'AWS_WEB_IDENTITY_TOKEN_FILE'
                     )
                 ]) {
-                    sh '''
-                        if [ -n "$LAB_SECRET" ]; then
-                            echo "Credential is available"
-                        else
-                            echo "Credential is missing"
-                            exit 1
-                        fi
-                    '''
+                    withEnv([
+                        'AWS_ROLE_ARN=arn:aws:iam::337405469571:role/jenkins-ecr-push-role',
+                        'AWS_ROLE_SESSION_NAME=jenkins-ecr-build',
+                        'AWS_DEFAULT_REGION=ap-southeast-2'
+                    ]) {
+                        sh(script: '''#!/usr/bin/env bash
+                            set +x
+                            set -euo pipefail
+
+                            umask 077
+
+                            export ECR_REGISTRY="337405469571.dkr.ecr.ap-southeast-2.amazonaws.com"
+
+                            ECR_IMAGE="${ECR_REGISTRY}/devops-capstone-app:${BUILD_NUMBER}"
+
+                            echo "Preparing ECR authentication..."
+
+                            export DOCKER_CONFIG="$(mktemp -d)"
+
+                            trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                            aws ecr get-login-password \
+                                --region "$AWS_DEFAULT_REGION" |
+                                /home/jenkins/.venvs/flask-ci/bin/python -c '
+import sys, json, base64, os
+
+password = sys.stdin.read().strip()
+
+auth = base64.b64encode(
+    ("AWS:" + password).encode()
+).decode()
+
+config = {
+    "auths": {
+        os.environ["ECR_REGISTRY"]: {
+            "auth": auth
+        }
+    }
+}
+
+config_path = os.path.join(
+    os.environ["DOCKER_CONFIG"],
+    "config.json"
+)
+
+with open(config_path, "w") as f:
+    json.dump(config, f)
+'
+
+                            echo "ECR authentication configuration created."
+
+                            echo "Building and pushing ${ECR_IMAGE}..."
+
+                            /usr/local/bin/buildctl \
+                                --addr tcp://jenkins-buildkit:1234 \
+                                --tlscacert /etc/buildkit/client/ca-cert.pem \
+                                --tlscert /etc/buildkit/client/client-cert.pem \
+                                --tlskey /etc/buildkit/client/client-key.pem \
+                                build \
+                                --frontend dockerfile.v0 \
+                                --local context=. \
+                                --local dockerfile=. \
+                                --output "type=image,name=${ECR_IMAGE},push=true" \
+                                --progress=plain
+
+                            echo "Image successfully pushed to ECR."
+                        ''')
+                    }
                 }
             }
         }
