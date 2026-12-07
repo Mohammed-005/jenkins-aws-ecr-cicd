@@ -80,6 +80,77 @@ PY
             }
         }
 
+        stage('Authenticate to Kubernetes') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'jenkins-kubernetes-oidc-token',
+                        variable: 'K8S_OIDC_TOKEN_FILE'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        KUBECONFIG_FILE="$(mktemp)"
+                        trap 'rm -f "$KUBECONFIG_FILE"' EXIT
+                        chmod 600 "$KUBECONFIG_FILE"
+
+                        python3 - "$K8S_OIDC_TOKEN_FILE" "$KUBECONFIG_FILE" <<'PY'
+import json
+import sys
+
+token_file, config_file = sys.argv[1:]
+
+with open(token_file) as f:
+    token = f.read().strip()
+
+config = {
+    "apiVersion": "v1",
+    "kind": "Config",
+    "clusters": [{
+        "name": "kind",
+        "cluster": {
+            "server": "https://kind-control-plane:6443",
+            "certificate-authority": "/etc/ssl/certs/kind-ca.crt"
+        }
+    }],
+    "users": [{
+        "name": "jenkins",
+        "user": {"token": token}
+    }],
+    "contexts": [{
+        "name": "jenkins",
+        "context": {
+            "cluster": "kind",
+            "user": "jenkins",
+            "namespace": "jenkins-demo"
+        }
+    }],
+    "current-context": "jenkins"
+}
+
+with open(config_file, "w") as f:
+    json.dump(config, f)
+PY
+
+                        export KUBECONFIG="$KUBECONFIG_FILE"
+
+                        echo "Kubernetes identity:"
+                        kubectl auth whoami
+
+                        echo "Can read deployments?"
+                        kubectl auth can-i get deployments
+
+                        echo "Can patch deployments?"
+                        kubectl auth can-i patch deployments
+
+                        echo "Can read secrets? Expected: no"
+                        kubectl auth can-i get secrets
+                    '''
+                }
+            }
+        }
+
         stage('Install Dependencies') {
             steps {
                 sh '''
