@@ -65,6 +65,13 @@ import sys
 token = open(sys.argv[1]).read().strip()
 parts = token.split(".")
 
+header = parts[0]
+header += "=" * (-len(header) % 4)
+header = json.loads(base64.urlsafe_b64decode(header))
+
+print("JWT header kid:", header.get("kid"))
+print("JWT header alg:", header.get("alg"))
+
 if len(parts) != 3:
     raise SystemExit("Invalid JWT structure")
 
