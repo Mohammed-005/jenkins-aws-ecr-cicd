@@ -152,7 +152,12 @@ PY
                         kubectl auth can-i patch deployments
 
                         echo "Can read secrets? Expected: no"
-                        kubectl auth can-i get secrets
+if kubectl auth can-i get secrets; then
+    echo "ERROR: Jenkins unexpectedly has secret access!"
+    exit 1
+else
+    echo "PASS: Jenkins cannot read secrets."
+fi
                     '''
                 }
             }
