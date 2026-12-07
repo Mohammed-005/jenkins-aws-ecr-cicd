@@ -17,7 +17,7 @@ spec:
         - name: aws-ecr-secret
       containers:
         - name: jenkins-demo
-          image: 337405469571.dkr.ecr.ap-southeast-2.amazonaws.com/devops-capstone-app:31
+          image: IMAGE_TO_BE_SET_BY_JENKINS
           ports:
             - containerPort: 5000
           readinessProbe:

@@ -342,6 +342,86 @@ with open(config_path, "w") as f:
                 }
             }
         }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'jenkins-kubernetes-oidc-token',
+                        variable: 'K8S_OIDC_TOKEN_FILE'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+                        set -euo
+
+                        KUBECONFIG_FILE="$(mktemp)"
+                        trap 'rm -f "$KUBECONFIG_FILE"' EXIT
+                        chmod 600 "$KUBECONFIG_FILE"
+
+                        python3 - "$K8S_OIDC_TOKEN_FILE" "$KUBECONFIG_FILE" <<'PY'
+import json
+import sys
+
+token_file, config_file = sys.argv[1:]
+
+with open(token_file) as f:
+    token = f.read().strip()
+
+config = {
+    "apiVersion": "v1",
+    "kind": "Config",
+    "clusters": [{
+        "name": "kind",
+        "cluster": {
+            "server": "https://kind-control-plane:6443",
+            "certificate-authority": "/etc/ssl/certs/kind-ca.crt"
+        }
+    }],
+    "users": [{
+        "name": "jenkins",
+        "user": {"token": token}
+    }],
+    "contexts": [{
+        "name": "jenkins",
+        "context": {
+            "cluster": "kind",
+            "user": "jenkins",
+            "namespace": "jenkins-demo"
+        }
+    }],
+    "current-context": "jenkins"
+}
+
+with open(config_file, "w") as f:
+    json.dump(config, f)
+PY
+
+                        export KUBECONFIG="$KUBECONFIG_FILE"
+
+                        ECR_IMAGE="337405469571.dkr.ecr.ap-southeast-2.amazonaws.com/devops-capstone-app:${BUILD_NUMBER}"
+
+                        echo "Deploying image: $ECR_IMAGE"
+
+                        sed "s|IMAGE_TO_BE_SET_BY_JENKINS|$ECR_IMAGE|g" \
+                            k8s-deployment.yaml |
+                            kubectl apply -f -
+
+                        echo "Waiting for Deployment rollout..."
+
+                        kubectl rollout status deployment/jenkins-demo \
+                            -n jenkins-demo \
+                            --timeout=180s
+
+                        echo "Checking deployed pods..."
+                        kubectl get pods -n jenkins-demo \
+                            -l app=jenkins-demo
+
+                        echo "Deployment completed successfully."
+                    '''
+                }
+            }
+        }
     }
 
     post {
