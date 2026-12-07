@@ -48,6 +48,38 @@ pipeline {
             }
         }
 
+        stage('Verify Kubernetes OIDC Token') {
+            steps {
+                withCredentials([
+                    file(
+                        credentialsId: 'jenkins-kubernetes-oidc-token',
+                        variable: 'K8S_OIDC_TOKEN_FILE'
+                    )
+                ]) {
+                    sh '''
+                        python3 - "$K8S_OIDC_TOKEN_FILE" <<'PY'
+        import base64
+        import json
+        import sys
+        
+        token = open(sys.argv[1]).read().strip()
+        parts = token.split(".")
+        
+        if len(parts) != 3:
+            raise SystemExit("Invalid JWT structure")
+        
+        payload = parts[1]
+        payload += "=" * (-len(payload) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(payload))
+        
+        for key in ("iss", "aud", "sub", "iat", "exp"):
+            print(f"{key}: {claims.get(key)}")
+        PY
+                    '''
+                }
+            }
+        }
+
         stage('Install Dependencies') {
             steps {
                 sh '''
