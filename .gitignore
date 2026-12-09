@@ -2,3 +2,16 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and coverage
+*.log
+.coverage
+htmlcov/
+
+# Build artifacts
+build/
+dist/
