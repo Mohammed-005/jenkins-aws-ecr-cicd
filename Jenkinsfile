@@ -8,6 +8,7 @@ pipeline {
         APP_NAME = 'jenkins-demo'
         APP_VERSION = '1.0'
         ENVIRONMENT = 'development'
+        AWS_ACCOUNT_ID = credentials('aws-account-id')
     }
 
     parameters {
@@ -224,7 +225,7 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
                     )
                 ]) {
                     withEnv([
-                        'AWS_ROLE_ARN=arn:aws:iam::337405469571:role/jenkins-ecr-push-role',
+                        "AWS_ROLE_ARN=arn:aws:iam::${AWS_ACCOUNT_ID}:role/jenkins-ecr-push-role",
                         'AWS_ROLE_SESSION_NAME=jenkins-ecr-build',
                         'AWS_DEFAULT_REGION=ap-southeast-2'
                     ]) {
@@ -246,7 +247,7 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
                     )
                 ]) {
                     withEnv([
-                        'AWS_ROLE_ARN=arn:aws:iam::337405469571:role/jenkins-ecr-push-role',
+                        "AWS_ROLE_ARN=arn:aws:iam::${AWS_ACCOUNT_ID}:role/jenkins-ecr-push-role",
                         'AWS_ROLE_SESSION_NAME=jenkins-ecr-build',
                         'AWS_DEFAULT_REGION=ap-southeast-2'
                     ]) {
@@ -272,7 +273,7 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
                     )
                 ]) {
                     withEnv([
-                        'AWS_ROLE_ARN=arn:aws:iam::337405469571:role/jenkins-ecr-push-role',
+                        "AWS_ROLE_ARN=arn:aws:iam::${AWS_ACCOUNT_ID}:role/jenkins-ecr-push-role",
                         'AWS_ROLE_SESSION_NAME=jenkins-ecr-build',
                         'AWS_DEFAULT_REGION=ap-southeast-2'
                     ]) {
@@ -282,7 +283,7 @@ for key in ("iss", "aud", "sub", "iat", "exp"):
 
                             umask 077
 
-                            export ECR_REGISTRY="337405469571.dkr.ecr.ap-southeast-2.amazonaws.com"
+                            export ECR_REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.ap-southeast-2.amazonaws.com"
 
                             ECR_IMAGE="${ECR_REGISTRY}/devops-capstone-app:${BUILD_NUMBER}"
 
@@ -399,7 +400,7 @@ PY
 
                         export KUBECONFIG="$KUBECONFIG_FILE"
 
-                        ECR_IMAGE="337405469571.dkr.ecr.ap-southeast-2.amazonaws.com/devops-capstone-app:${BUILD_NUMBER}"
+                        ECR_IMAGE="${AWS_ACCOUNT_ID}.dkr.ecr.ap-southeast-2.amazonaws.com/devops-capstone-app:${BUILD_NUMBER}"
 
                         echo "Deploying image: $ECR_IMAGE"
 
